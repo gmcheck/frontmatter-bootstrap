@@ -57,14 +57,19 @@ Scopes:
 - Current folder (recursive)
 - Entire vault
 
-Checks (read-only on notes):
+Checks (read-only; **only convention notes**):
 
-- Missing required fields: `type`, `status`, `created`, `updated`
-- Values not in your vocabularies (`type` / `status` / `source` / `domain`)
-- Date fields not in `YYYY-MM-DD`
+A note is in scope if its frontmatter has at least one **core** field: `type`, `domain`, `status`, `source`.
+
+- **Skipped:** no frontmatter, or only `tags` / `aliases` / other unrelated keys
+- **Required:** `type`, `status`, `source`; plus `created` if “Track created date” is on; plus `updated` if “Track updated date” is on
+- `domain` is optional: empty / whitespace → **not** vocabulary-checked; non-empty must be in domain vocabulary
+- Other enum fields (`type` / `status` / `source`): values must be in vocabulary when present
+- Empty vocabulary for a field → that field’s enum check is skipped
+- If present, date fields must be `YYYY-MM-DD`
 - Likely field-name typos (e.g. `statu` → `status`)
 
-Results are written to a vault-root note: `Metadata Health Report.md` (created or overwritten). Your other notes are not modified.
+Results are written to the vault-root note `Metadata Health Report.md` (created or overwritten), with `[[wikilinks]]` to each file. That report file is **excluded** from subsequent scans. Other notes are not modified.
 
 ## Settings
 
@@ -115,7 +120,7 @@ WHERE domain = "work" AND status != "archived"
 | No bulk rewrite | Does not rewrite historical notes on install |
 | No network / AI | Local only |
 | Configurable | Date tracking and auto-`updated` can be disabled |
-| Health check side effect | Creates/overwrites `Metadata Health Report.md` at vault root |
+| Health check side effect | Creates/overwrites `Metadata Health Report.md` at vault root (skipped in later scans) |
 
 ## Install
 
@@ -135,19 +140,6 @@ WHERE domain = "work" AND status != "archived"
 3. Copy the three files into that folder
 4. Reload Obsidian and enable the plugin
 
-## Development
-
-Requirements: Node.js 18+
-
-```bash
-npm install
-npm run dev      # watch build → main.js
-npm run build    # production build
-npm run deploy   # production build + zip under zips/ (gitignored)
-```
-
-Release checklist: bump `manifest.json` / `package.json` version, update `versions.json`, tag a GitHub Release with the **same** version string (no `v` prefix), and attach `main.js`, `manifest.json`, `styles.css`.
-
 ## License
 
 MIT
@@ -155,3 +147,7 @@ MIT
 ## Author
 
 Joe — [github.com/gmcheck](https://github.com/gmcheck)
+
+## Developer docs
+
+Build, local debug, packaging, and release steps: see [`docs/详细说明文档.md`](docs/详细说明文档.md) (section **本地开发与打包**).

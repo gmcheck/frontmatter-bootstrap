@@ -1,5 +1,5 @@
-import { Plugin, TFile, TFolder, FuzzySuggestModal, Notice } from "obsidian";
-import { PluginSettings, DEFAULT_SETTINGS, ValidationScope, VocabEntry, DEFAULT_TYPE_VOCABULARY, DEFAULT_STATUS_VOCABULARY, DEFAULT_SOURCE_VOCABULARY, DEFAULT_DOMAIN_VOCABULARY } from "./types";
+import { Plugin, TFile, FuzzySuggestModal, Notice, EventRef } from "obsidian";
+import { PluginSettings, DEFAULT_SETTINGS, ValidationScope, VocabEntry, DEFAULT_TYPE_VOCABULARY, DEFAULT_STATUS_VOCABULARY, DEFAULT_SOURCE_VOCABULARY, DEFAULT_DOMAIN_VOCABULARY, HEALTH_REPORT_PATH } from "./types";
 import { generateTemplate } from "./template";
 import { insertFrontMatter, updateModifiedDate, hasFrontMatter, isFileEmpty } from "./metadata";
 import { validateCurrentNote, validateFolder, validateVault } from "./validation/engine";
@@ -152,13 +152,19 @@ export default class FrontmatterBootstrapPlugin extends Plugin {
 		let results;
 
 		switch (scope) {
-			case "current":
-				results = await validateCurrentNote(this.app, this.settings);
-				if (results.length === 0) {
+			case "current": {
+				const activeFile = this.app.workspace.getActiveFile();
+				if (!activeFile || activeFile.extension !== "md") {
 					new Notice("No active Markdown file to validate.");
 					return;
 				}
+				results = await validateCurrentNote(this.app, this.settings);
+				if (results.length === 0) {
+					new Notice("Active note is outside convention (no type/domain/status/source) — skipped.");
+					return;
+				}
 				break;
+			}
 			case "folder": {
 				const activeFile = this.app.workspace.getActiveFile();
 				if (!activeFile) {
@@ -179,26 +185,28 @@ export default class FrontmatterBootstrapPlugin extends Plugin {
 		}
 
 		if (!results || results.length === 0) {
-			new Notice("No Markdown files found to validate.");
+			new Notice("No convention notes found to validate (need type/domain/status/source).");
 			return;
 		}
 
 		const report = generateReport(results);
 
-		const reportPath = "Metadata Health Report.md";
-		const existing = this.app.vault.getAbstractFileByPath(reportPath);
-		if (existing) {
+		const existing = this.app.vault.getAbstractFileByPath(HEALTH_REPORT_PATH);
+		if (existing instanceof TFile) {
 			await this.app.vault.modify(existing, report);
+		} else if (!existing) {
+			await this.app.vault.create(HEALTH_REPORT_PATH, report);
 		} else {
-			await this.app.vault.create(reportPath, report);
+			new Notice("Cannot write health report: path exists but is not a file.");
+			return;
 		}
 
 		const issueCount = results.reduce((sum, r) => sum + r.issues.length, 0);
 		new Notice(`Health check complete: ${issueCount} issue(s) found in ${results.length} file(s).`);
 
-		const file = this.app.vault.getAbstractFileByPath(reportPath);
-		if (file) {
-			await this.app.workspace.getLeaf(false).openFile(file as TFile);
+		const file = this.app.vault.getAbstractFileByPath(HEALTH_REPORT_PATH);
+		if (file instanceof TFile) {
+			await this.app.workspace.getLeaf(false).openFile(file);
 		}
 	}
 }

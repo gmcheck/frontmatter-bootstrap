@@ -1,20 +1,14 @@
-import { ValidationIssue, REQUIRED_FIELDS } from "../../types";
+import { ValidationIssue, getRequiredFields, PluginSettings } from "../../types";
 
-export function validateRequired(frontmatter: Record<string, unknown> | null): ValidationIssue[] {
+/** Only called for convention notes. Required set depends on date-tracking settings. */
+export function validateRequired(
+	frontmatter: Record<string, unknown>,
+	settings: PluginSettings
+): ValidationIssue[] {
 	const issues: ValidationIssue[] = [];
+	const required = getRequiredFields(settings);
 
-	if (!frontmatter) {
-		for (const field of REQUIRED_FIELDS) {
-			issues.push({
-				field,
-				severity: "warning",
-				message: `Missing required field: ${field}`,
-			});
-		}
-		return issues;
-	}
-
-	for (const field of REQUIRED_FIELDS) {
+	for (const field of required) {
 		if (frontmatter[field] === undefined || frontmatter[field] === null) {
 			issues.push({
 				field,

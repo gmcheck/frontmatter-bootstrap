@@ -1,5 +1,14 @@
 import { ValidationIssue, PluginSettings } from "../../types";
 
+/** Optional controlled fields: blank means unset → skip vocabulary check. */
+const OPTIONAL_ENUM_FIELDS = new Set(["domain"]);
+
+function isBlank(value: unknown): boolean {
+	if (value === undefined || value === null) return true;
+	if (typeof value === "string" && value.trim() === "") return true;
+	return false;
+}
+
 export function validateEnum(
 	frontmatter: Record<string, unknown> | null,
 	settings: PluginSettings
@@ -8,37 +17,33 @@ export function validateEnum(
 
 	if (!frontmatter) return issues;
 
-	const vocabMap: Record<string, { vocab: { value: string }[]; label: string }> = {
-		type: { vocab: settings.typeVocabulary, label: "type" },
-		status: { vocab: settings.statusVocabulary, label: "status" },
-		source: { vocab: settings.sourceVocabulary, label: "source" },
+	const vocabMap: Record<string, { value: string }[]> = {
+		type: settings.typeVocabulary,
+		status: settings.statusVocabulary,
+		source: settings.sourceVocabulary,
+		domain: settings.domainVocabulary,
 	};
 
-	for (const [field, { vocab }] of Object.entries(vocabMap)) {
+	for (const [field, vocab] of Object.entries(vocabMap)) {
+		if (!vocab || vocab.length === 0) continue;
+
 		const value = frontmatter[field];
+		if (isBlank(value)) {
+			// domain (and any future optional enum): empty = not set, do not check
+			if (OPTIONAL_ENUM_FIELDS.has(field)) continue;
+			// required enums still validated when blank string is present
+		}
 		if (value === undefined || value === null) continue;
 
-		const strValue = String(value);
+		const strValue = String(value).trim();
+		if (OPTIONAL_ENUM_FIELDS.has(field) && strValue === "") continue;
+
 		const allowedValues = vocab.map((e) => e.value);
 		if (!allowedValues.includes(strValue)) {
 			issues.push({
 				field,
 				severity: "warning",
-				message: `Invalid enum value: ${field}: ${strValue}\nAllowed: ${allowedValues.join(", ")}`,
-			});
-		}
-	}
-
-	const domainValue = frontmatter["domain"];
-	if (domainValue !== undefined && domainValue !== null && domainValue !== "") {
-		const domainVocab = settings.domainVocabulary;
-		const strDomain = String(domainValue);
-		const allowedDomains = domainVocab.map((e) => e.value);
-		if (!allowedDomains.includes(strDomain)) {
-			issues.push({
-				field: "domain",
-				severity: "warning",
-				message: `Domain "${strDomain}" is not in domain vocabulary: ${allowedDomains.join(", ")}`,
+				message: `Invalid value for ${field}: "${strValue}". Allowed: ${allowedValues.join(", ")}`,
 			});
 		}
 	}

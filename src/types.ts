@@ -30,7 +30,11 @@ export const DEFAULT_DOMAIN_VOCABULARY: VocabEntry[] = [
 /** @deprecated Use DEFAULT_DOMAIN_VOCABULARY instead */
 export const DEFAULT_DOMAINS: string[] = DEFAULT_DOMAIN_VOCABULARY.map((e) => e.value);
 
-export const REQUIRED_FIELDS: string[] = ["type", "status", "created", "updated"];
+/** Core convention markers (opt-in). Dates are optional and settings-driven. */
+export const CONVENTION_FIELDS: string[] = ["type", "domain", "status", "source"];
+
+/** Always required on convention notes (domain may be empty string). */
+export const CORE_REQUIRED_FIELDS: string[] = ["type", "status", "source"];
 
 export const DATE_FIELDS: string[] = ["created", "updated"];
 
@@ -43,6 +47,20 @@ export const KNOWN_FIELDS: string[] = [
 	"source",
 	"tags",
 ];
+
+/** Required fields for health check, honoring date tracking toggles. */
+export function getRequiredFields(settings: {
+	enableCreated: boolean;
+	enableUpdated: boolean;
+}): string[] {
+	const fields = [...CORE_REQUIRED_FIELDS];
+	if (settings.enableCreated) fields.push("created");
+	if (settings.enableUpdated) fields.push("updated");
+	return fields;
+}
+
+/** @deprecated Use getRequiredFields(settings) */
+export const REQUIRED_FIELDS: string[] = ["type", "status", "source"];
 
 export interface PluginSettings {
 	defaultType: string;
@@ -96,3 +114,6 @@ export interface FileValidationResult {
 }
 
 export type ValidationScope = "current" | "folder" | "vault";
+
+/** Vault-root report note written by Metadata Health Check (excluded from scans). */
+export const HEALTH_REPORT_PATH = "Metadata Health Report.md";
