@@ -150,4 +150,4 @@ Joe — [github.com/gmcheck](https://github.com/gmcheck)
 
 ## Developer docs
 
-Build, local debug, packaging, and release steps: see [`docs/详细说明文档.md`](docs/详细说明文档.md) (section **本地开发与打包**).
+Build, local debug, packaging, health-check rules, and release steps: see [`docs/DEVELOPING.md`](docs/DEVELOPING.md).
