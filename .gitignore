@@ -1,0 +1,27 @@
+# Dependencies
+node_modules/
+
+# Vault / local runtime settings (Obsidian writes this at runtime)
+data.json
+
+# Build / release artifacts (upload via GitHub Releases only)
+zips/
+
+# Local agent / codemap state
+.slim/
+AGENTS.md
+codemap.md
+**/codemap.md
+docs/superpowers/
+
+# Editor
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+
+# Internal design / prompt drafts (not user-facing docs)
+docs/*Promote*
+docs/*promote*

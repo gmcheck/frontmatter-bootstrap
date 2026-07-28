@@ -1,0 +1,277 @@
+/* ==========================================================================
+   Frontmatter Bootstrap - Settings Page Styles
+   Design principles:
+   - Use Obsidian CSS variables for theme compatibility
+   - No drop shadows (flat, modern, Linear-style)
+   - Consistent spacing and typography
+   - Hover-revealed actions for cleaner rows
+   ========================================================================== */
+
+/* Title - back to Obsidian default size for visual consistency */
+.fb-title {
+    margin-bottom: 0.5em;
+}
+
+/* Two blank lines between title and first section */
+.fb-title + .fb-section {
+    margin-top: 2em;
+}
+
+/* --- Section headers --- */
+.fb-section {
+    margin-top: 2em;
+}
+
+.fb-section:first-of-type {
+    margin-top: 2em;
+}
+
+.fb-section-header {
+    margin-bottom: 0.75em;
+    padding-bottom: 0.4em;
+    border-bottom: 1px solid var(--background-modifier-border);
+}
+
+.fb-section-header h3 {
+    margin: 0 0 0.2em 0;
+    font-size: 1.1em;
+    font-weight: 600;
+    color: var(--text-normal);
+}
+
+.fb-section-desc {
+    margin: 0;
+    font-size: 0.85em;
+    color: var(--text-muted);
+    line-height: 1.4;
+}
+
+/* --- Vocabulary card --- */
+.fb-vocab-card {
+    background: var(--background-secondary);
+    border: 1px solid var(--background-modifier-border);
+    border-radius: 8px;
+    padding: 14px 16px;
+    margin-bottom: 14px;
+}
+
+.fb-vocab-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 10px;
+    gap: 12px;
+}
+
+.fb-vocab-title-area {
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
+.fb-vocab-label {
+    font-size: 1em;
+    font-weight: 600;
+    color: var(--text-normal);
+}
+
+.fb-vocab-desc {
+    color: var(--text-muted);
+    font-size: 0.85em;
+}
+
+/* --- Vocabulary list --- */
+.fb-vocab-list {
+    display: flex;
+    flex-direction: column;
+}
+
+.fb-vocab-row {
+    display: flex;
+    align-items: center;
+    padding: 6px 4px;
+    gap: 10px;
+    border-bottom: 1px solid var(--background-modifier-border);
+    border-radius: 4px;
+    transition: background-color 0.15s ease;
+}
+
+.fb-vocab-row:last-child {
+    border-bottom: none;
+}
+
+.fb-vocab-row:hover {
+    background: var(--background-modifier-hover);
+}
+
+.fb-vocab-row:hover .fb-vocab-actions {
+    opacity: 1;
+}
+
+.fb-vocab-value {
+    font-weight: 500;
+    min-width: 100px;
+    color: var(--text-normal);
+    cursor: text;
+    padding: 2px 4px;
+    border-radius: 3px;
+}
+
+.fb-vocab-value:hover {
+    background: var(--background-modifier-hover);
+}
+
+.fb-vocab-entry-desc {
+    color: var(--text-muted);
+    flex: 1;
+    font-size: 0.9em;
+    padding: 2px 4px;
+    cursor: text;
+    border-radius: 3px;
+}
+
+.fb-vocab-entry-desc:hover {
+    background: var(--background-modifier-hover);
+}
+
+.fb-vocab-entry-desc:empty::before {
+    content: "Add description…";
+    color: var(--text-faint);
+    font-style: italic;
+}
+
+.fb-vocab-actions {
+    display: flex;
+    gap: 4px;
+    opacity: 0;
+    transition: opacity 0.15s ease;
+}
+
+/* --- Empty state --- */
+.fb-vocab-empty {
+    padding: 16px 8px;
+    text-align: center;
+    color: var(--text-faint);
+    font-size: 0.9em;
+    font-style: italic;
+}
+
+/* --- Add form --- */
+.fb-vocab-add-form {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin-top: 12px;
+    padding-top: 12px;
+    border-top: 1px solid var(--background-modifier-border);
+}
+
+.fb-input {
+    padding: 5px 10px;
+    border: 1px solid var(--background-modifier-border);
+    border-radius: 4px;
+    background: var(--background-modifier-form-field);
+    color: var(--text-normal);
+    font-size: 0.9em;
+    font-family: var(--font-interface);
+}
+
+.fb-input:focus {
+    outline: none;
+    border-color: var(--interactive-accent);
+    box-shadow: 0 0 0 2px var(--background-modifier-border);
+}
+
+.fb-input-inline {
+    min-width: 100px;
+}
+
+.fb-vocab-error {
+    color: var(--text-error);
+    font-size: 0.85em;
+    width: 100%;
+    margin-top: 4px;
+}
+
+/* --- Buttons --- */
+.fb-btn {
+    background: var(--interactive-normal);
+    border: 1px solid var(--background-modifier-border);
+    color: var(--text-normal);
+    cursor: pointer;
+    padding: 4px 12px;
+    font-size: 0.85em;
+    border-radius: 4px;
+    transition: background-color 0.15s ease;
+    font-family: var(--font-interface);
+}
+
+.fb-btn:hover {
+    background: var(--interactive-hover);
+}
+
+.fb-btn-primary {
+    background: var(--interactive-accent);
+    color: var(--text-on-accent);
+    border-color: var(--interactive-accent);
+}
+
+.fb-btn-primary:hover {
+    background: var(--interactive-accent-hover);
+}
+
+.fb-btn-icon {
+    padding: 2px 8px;
+    background: transparent;
+    border: none;
+    color: var(--text-muted);
+    font-size: 0.95em;
+}
+
+.fb-btn-icon:hover {
+    background: var(--background-modifier-hover);
+    color: var(--text-normal);
+}
+
+.fb-btn-danger:hover {
+    color: var(--text-error);
+}
+
+.fb-btn-warning {
+    color: var(--text-warning) !important;
+    background: var(--background-modifier-warning) !important;
+}
+
+.fb-btn-warning:hover {
+    color: var(--text-on-accent) !important;
+    background: var(--text-warning) !important;
+}
+
+/* --- Default value setting inside card --- */
+.fb-vocab-card .setting-item {
+    border-top: 1px solid var(--background-modifier-border);
+    margin-top: 12px;
+    padding-top: 12px;
+}
+
+/* --- Advanced / danger zone --- */
+.fb-danger-zone {
+    background: var(--background-secondary);
+    border: 1px solid var(--background-modifier-error-border, var(--background-modifier-border));
+    border-radius: 8px;
+    padding: 14px 16px;
+}
+
+.fb-danger-zone .setting-item {
+    border: none;
+    padding: 0;
+}
+
+/* --- Templates textarea --- */
+.fb-template-textarea textarea {
+    font-family: var(--font-monospace);
+    font-size: 0.9em;
+    min-height: 140px;
+}
