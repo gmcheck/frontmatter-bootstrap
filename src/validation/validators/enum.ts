@@ -35,6 +35,9 @@ export function validateEnum(
 		}
 		if (value === undefined || value === null) continue;
 
+		if (typeof value !== "string" && typeof value !== "number" && typeof value !== "boolean") {
+			continue;
+		}
 		const strValue = String(value).trim();
 		if (OPTIONAL_ENUM_FIELDS.has(field) && strValue === "") continue;
 

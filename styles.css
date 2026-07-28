@@ -159,13 +159,24 @@
 
 /* --- Add form --- */
 .fb-vocab-add-form {
-    display: flex;
     flex-wrap: wrap;
     align-items: center;
     gap: 8px;
     margin-top: 12px;
     padding-top: 12px;
     border-top: 1px solid var(--background-modifier-border);
+}
+
+.fb-hidden {
+    display: none !important;
+}
+
+.fb-flex {
+    display: flex;
+}
+
+.fb-input-flex {
+    flex: 1;
 }
 
 .fb-input {

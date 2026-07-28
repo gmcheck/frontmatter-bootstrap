@@ -1,5 +1,7 @@
-import { App, TFile, parseFrontMatterTags, parseFrontMatterEntry } from "obsidian";
+import { App, TFile } from "obsidian";
 import { formatDate } from "./template";
+
+type FrontmatterRecord = Record<string, unknown>;
 
 export async function insertFrontMatter(
 	app: App,
@@ -7,31 +9,29 @@ export async function insertFrontMatter(
 	data: Record<string, unknown>
 ): Promise<void> {
 	await app.fileManager.processFrontMatter(file, (fm) => {
+		const record = fm as FrontmatterRecord;
 		for (const [key, value] of Object.entries(data)) {
-			if (fm[key] === undefined) {
-				fm[key] = value;
+			if (record[key] === undefined) {
+				record[key] = value;
 			}
 		}
 	});
 }
 
-export async function updateModifiedDate(
-	app: App,
-	file: TFile
-): Promise<void> {
+export async function updateModifiedDate(app: App, file: TFile): Promise<void> {
 	const cache = app.metadataCache.getFileCache(file);
-	if (!cache || !cache.frontmatter) return;
+	if (!cache?.frontmatter) return;
 
-	if (cache.frontmatter.updated === undefined) return;
+	const current = cache.frontmatter as FrontmatterRecord;
+	if (current.updated === undefined) return;
 
 	const today = formatDate(new Date());
-	const currentUpdated = cache.frontmatter.updated;
-
-	if (currentUpdated === today) return;
+	if (current.updated === today) return;
 
 	await app.fileManager.processFrontMatter(file, (fm) => {
-		if (fm.updated !== undefined) {
-			fm.updated = today;
+		const record = fm as FrontmatterRecord;
+		if (record.updated !== undefined) {
+			record.updated = today;
 		}
 	});
 }

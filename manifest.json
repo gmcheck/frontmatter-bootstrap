@@ -2,7 +2,7 @@
   "id": "frontmatter-bootstrap",
   "name": "Frontmatter Bootstrap",
   "version": "1.0.0",
-  "minAppVersion": "0.15.0",
+  "minAppVersion": "1.4.4",
   "description": "Auto-insert stable YAML frontmatter metadata template on new notes.",
   "author": "Joe",
   "authorUrl": "https://github.com/gmcheck",

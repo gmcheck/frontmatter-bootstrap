@@ -11,6 +11,14 @@ export function validateDate(frontmatter: Record<string, unknown> | null): Valid
 		const value = frontmatter[field];
 		if (value === undefined || value === null) continue;
 
+		if (typeof value !== "string" && typeof value !== "number") {
+			issues.push({
+				field,
+				severity: "warning",
+				message: `Invalid date format: ${field}\nExpected: YYYY-MM-DD`,
+			});
+			continue;
+		}
 		const strValue = String(value);
 		if (!DATE_REGEX.test(strValue)) {
 			issues.push({

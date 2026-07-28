@@ -213,7 +213,8 @@ A non-empty custom template fully replaces the default template (including defau
 ## Version
 
 - **Plugin version:** 1.0.0  
-- **Min Obsidian:** 0.15.0  
+- **Min Obsidian:** 1.4.4  
+
 - **Platforms:** Desktop and mobile  
 
 ---
@@ -250,6 +251,7 @@ npm install          # dependencies
 npm run dev          # watch: src/ → main.js
 npm run build        # production main.js
 npm run deploy       # production build + zip under zips/ (gitignored)
+npm run lint         # eslint + eslint-plugin-obsidianmd
 node scripts/smoke-test.mjs   # offline logic smoke tests
 ```
 
