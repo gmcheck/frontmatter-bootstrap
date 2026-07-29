@@ -1,4 +1,4 @@
-import { App, PluginSettingTab, Setting } from "obsidian";
+import { App, ButtonComponent, PluginSettingTab, Setting } from "obsidian";
 import { VocabEntry, DEFAULT_SETTINGS, PluginSettings } from "./types";
 import type FrontmatterBootstrapPlugin from "./main";
 
@@ -168,26 +168,33 @@ export class FrontmatterBootstrapSettingTab extends PluginSettingTab {
 			.addButton((btn) => {
 				let confirming = false;
 				let confirmTimer: number | undefined;
-				btn
-					.setButtonText("Reset")
-					.setWarning()
-					.onClick(async () => {
-						if (!confirming) {
-							confirming = true;
-							btn.setButtonText("Click again to confirm");
-							confirmTimer = window.setTimeout(() => {
-								confirming = false;
-								btn.setButtonText("Reset");
-							}, 3000);
-							return;
-						}
-						if (confirmTimer) window.clearTimeout(confirmTimer);
-						confirming = false;
-						btn.setButtonText("Reset");
-						this.plugin.settings = structuredClone(DEFAULT_SETTINGS);
-						await this.plugin.saveSettings();
-						this.display();
-					});
+				btn.setButtonText("Reset");
+				// Avoid deprecated setWarning; prefer setDestructive when the API exists.
+				const maybeDestructive = btn as ButtonComponent & {
+					setDestructive?: () => ButtonComponent;
+				};
+				if (typeof maybeDestructive.setDestructive === "function") {
+					maybeDestructive.setDestructive();
+				} else {
+					btn.buttonEl.addClass("mod-warning");
+				}
+				btn.onClick(async () => {
+					if (!confirming) {
+						confirming = true;
+						btn.setButtonText("Click again to confirm");
+						confirmTimer = window.setTimeout(() => {
+							confirming = false;
+							btn.setButtonText("Reset");
+						}, 3000);
+						return;
+					}
+					if (confirmTimer) window.clearTimeout(confirmTimer);
+					confirming = false;
+					btn.setButtonText("Reset");
+					this.plugin.settings = structuredClone(DEFAULT_SETTINGS);
+					await this.plugin.saveSettings();
+					this.display();
+				});
 			});
 	}
 

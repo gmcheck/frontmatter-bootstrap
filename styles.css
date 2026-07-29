@@ -168,7 +168,7 @@
 }
 
 .fb-hidden {
-    display: none !important;
+    display: none;
 }
 
 .fb-flex {
@@ -251,13 +251,13 @@
 }
 
 .fb-btn-warning {
-    color: var(--text-warning) !important;
-    background: var(--background-modifier-warning) !important;
+    color: var(--text-warning);
+    background: var(--background-modifier-warning);
 }
 
-.fb-btn-warning:hover {
-    color: var(--text-on-accent) !important;
-    background: var(--text-warning) !important;
+button.fb-btn.fb-btn-warning:hover {
+    color: var(--text-on-accent);
+    background: var(--text-warning);
 }
 
 /* --- Default value setting inside card --- */
