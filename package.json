@@ -1,6 +1,6 @@
 {
   "name": "frontmatter-bootstrap",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "description": "Frontmatter infrastructure plugin - auto-insert stable YAML frontmatter on new notes",
   "main": "main.js",
   "scripts": {

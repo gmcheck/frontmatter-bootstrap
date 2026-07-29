@@ -20,9 +20,8 @@ export async function insertFrontMatter(
 
 export async function updateModifiedDate(app: App, file: TFile): Promise<void> {
 	const cache = app.metadataCache.getFileCache(file);
-	if (!cache?.frontmatter) return;
-
-	const current = cache.frontmatter as FrontmatterRecord;
+	const current = cache?.frontmatter;
+	if (!current) return;
 	if (current.updated === undefined) return;
 
 	const today = formatDate(new Date());

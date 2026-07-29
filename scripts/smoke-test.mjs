@@ -222,9 +222,9 @@ test("health report path excluded", () => {
 	assert.strictEqual(isHealthReportFile("Other.md"), false);
 });
 
-test("manifest version is 1.0.1", () => {
+test("manifest version is 1.0.2", () => {
 	const m = JSON.parse(readFileSync(join(root, "manifest.json"), "utf8"));
-	assert.strictEqual(m.version, "1.0.1");
+	assert.strictEqual(m.version, "1.0.2");
 	assert.strictEqual(m.id, "frontmatter-bootstrap");
 	assert.strictEqual(m.author, "Joe");
 });

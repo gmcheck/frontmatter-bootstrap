@@ -1,4 +1,4 @@
-import { App, ButtonComponent, PluginSettingTab, Setting } from "obsidian";
+import { App, PluginSettingTab, Setting } from "obsidian";
 import { VocabEntry, DEFAULT_SETTINGS, PluginSettings } from "./types";
 import type FrontmatterBootstrapPlugin from "./main";
 
@@ -168,16 +168,9 @@ export class FrontmatterBootstrapSettingTab extends PluginSettingTab {
 			.addButton((btn) => {
 				let confirming = false;
 				let confirmTimer: number | undefined;
+				// Use theme warning class only — avoids APIs newer than minAppVersion.
 				btn.setButtonText("Reset");
-				// Avoid deprecated setWarning; prefer setDestructive when the API exists.
-				const maybeDestructive = btn as ButtonComponent & {
-					setDestructive?: () => ButtonComponent;
-				};
-				if (typeof maybeDestructive.setDestructive === "function") {
-					maybeDestructive.setDestructive();
-				} else {
-					btn.buttonEl.addClass("mod-warning");
-				}
+				btn.buttonEl.addClass("mod-warning");
 				btn.onClick(async () => {
 					if (!confirming) {
 						confirming = true;

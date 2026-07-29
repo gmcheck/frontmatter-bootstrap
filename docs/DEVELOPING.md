@@ -212,7 +212,7 @@ A non-empty custom template fully replaces the default template (including defau
 
 ## Version
 
-- **Plugin version:** 1.0.1  
+- **Plugin version:** 1.0.2  
 - **Min Obsidian:** 1.4.4  
 
 - **Platforms:** Desktop and mobile  
