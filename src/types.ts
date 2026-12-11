@@ -27,6 +27,11 @@ export const DEFAULT_DOMAIN_VOCABULARY: VocabEntry[] = [
 	{ value: "reference", description: "Reference material and lookups" },
 ];
 
+/** Deep copy so settings edits never mutate the shared default entry objects. */
+export function cloneVocab(entries: VocabEntry[]): VocabEntry[] {
+	return entries.map((entry) => ({ value: entry.value, description: entry.description }));
+}
+
 /** @deprecated Use DEFAULT_DOMAIN_VOCABULARY instead */
 export const DEFAULT_DOMAINS: string[] = DEFAULT_DOMAIN_VOCABULARY.map((e) => e.value);
 
@@ -62,6 +67,16 @@ export function getRequiredFields(settings: {
 /** @deprecated Use getRequiredFields(settings) */
 export const REQUIRED_FIELDS: string[] = ["type", "status", "source"];
 
+/** True when frontmatter uses core convention fields (type / domain / status / source). */
+export function isConventionNote(
+	frontmatter: Record<string, unknown> | null | undefined
+): boolean {
+	if (!frontmatter) return false;
+	return CONVENTION_FIELDS.some(
+		(field) => frontmatter[field] !== undefined && frontmatter[field] !== null
+	);
+}
+
 export interface PluginSettings {
 	defaultType: string;
 	defaultStatus: string;
@@ -72,6 +87,8 @@ export interface PluginSettings {
 	enableCreated: boolean;
 	enableUpdated: boolean;
 	autoUpdateModifiedDate: boolean;
+	/** Refresh `updated` only when the note body changed, not on frontmatter-only writes. */
+	updateOnBodyChangeOnly: boolean;
 	customTemplate: string;
 	domainVocabulary: VocabEntry[];
 }
@@ -80,14 +97,15 @@ export const DEFAULT_SETTINGS: PluginSettings = {
 	defaultType: "note",
 	defaultStatus: "active",
 	defaultSource: "personal",
-	typeVocabulary: [...DEFAULT_TYPE_VOCABULARY],
-	statusVocabulary: [...DEFAULT_STATUS_VOCABULARY],
-	sourceVocabulary: [...DEFAULT_SOURCE_VOCABULARY],
+	typeVocabulary: cloneVocab(DEFAULT_TYPE_VOCABULARY),
+	statusVocabulary: cloneVocab(DEFAULT_STATUS_VOCABULARY),
+	sourceVocabulary: cloneVocab(DEFAULT_SOURCE_VOCABULARY),
 	enableCreated: true,
 	enableUpdated: true,
 	autoUpdateModifiedDate: true,
+	updateOnBodyChangeOnly: true,
 	customTemplate: "",
-	domainVocabulary: [...DEFAULT_DOMAIN_VOCABULARY],
+	domainVocabulary: cloneVocab(DEFAULT_DOMAIN_VOCABULARY),
 };
 
 export interface FrontMatterData {
@@ -102,9 +120,19 @@ export interface FrontMatterData {
 
 export type ValidationSeverity = "warning" | "info";
 
+/** Stable identity of an issue; the health report groups by it. */
+export type IssueKind =
+	| "missing-required"
+	| "invalid-enum"
+	| "invalid-date"
+	| "possible-typo";
+
 export interface ValidationIssue {
 	field: string;
 	severity: ValidationSeverity;
+	kind: IssueKind;
+	/** Offending value, or the suggested correction for a typo. */
+	value?: string;
 	message: string;
 }
 

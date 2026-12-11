@@ -1,7 +1,7 @@
 {
   "id": "frontmatter-bootstrap",
   "name": "Frontmatter Bootstrap",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "minAppVersion": "1.4.4",
   "description": "Auto-insert stable YAML frontmatter metadata template on new notes.",
   "author": "Joe",

@@ -3,7 +3,7 @@ import {
 	PluginSettings,
 	FileValidationResult,
 	HEALTH_REPORT_PATH,
-	CONVENTION_FIELDS,
+	isConventionNote,
 } from "../types";
 import { validateRequired } from "./validators/required";
 import { validateEnum } from "./validators/enum";
@@ -12,18 +12,6 @@ import { validateUnknown } from "./validators/unknown";
 
 export function isHealthReportFile(file: TFile): boolean {
 	return file.path === HEALTH_REPORT_PATH;
-}
-
-/**
- * True when frontmatter uses core convention fields
- * (type / domain / status / source). Dates are not opt-in markers.
- * Pure tags/aliases-only notes are out of scope.
- */
-export function isConventionNote(frontmatter: Record<string, unknown> | null | undefined): boolean {
-	if (!frontmatter) return false;
-	return CONVENTION_FIELDS.some(
-		(field) => frontmatter[field] !== undefined && frontmatter[field] !== null
-	);
 }
 
 /**

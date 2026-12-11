@@ -15,6 +15,7 @@ export function validateDate(frontmatter: Record<string, unknown> | null): Valid
 			issues.push({
 				field,
 				severity: "warning",
+				kind: "invalid-date",
 				message: `Invalid date format: ${field}\nExpected: YYYY-MM-DD`,
 			});
 			continue;
@@ -24,6 +25,8 @@ export function validateDate(frontmatter: Record<string, unknown> | null): Valid
 			issues.push({
 				field,
 				severity: "warning",
+				kind: "invalid-date",
+				value: strValue,
 				message: `Invalid date format: ${field}: ${strValue}\nExpected: YYYY-MM-DD`,
 			});
 		}

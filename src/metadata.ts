@@ -1,4 +1,4 @@
-import { App, TFile } from "obsidian";
+import type { App, TFile } from "obsidian";
 import { formatDate } from "./template";
 
 type FrontmatterRecord = Record<string, unknown>;
@@ -43,4 +43,23 @@ export function hasFrontMatter(app: App, file: TFile): boolean {
 export async function isFileEmpty(app: App, file: TFile): Promise<boolean> {
 	const content = await app.vault.read(file);
 	return content.trim() === "";
+}
+
+/** Strip a leading YAML frontmatter block so only the note body remains. */
+export function stripFrontMatter(content: string): string {
+	if (!content.startsWith("---")) return content;
+	const close = content.indexOf("\n---", 3);
+	if (close === -1) return content;
+	const lineEnd = content.indexOf("\n", close + 4);
+	return lineEnd === -1 ? "" : content.slice(lineEnd + 1);
+}
+
+/** FNV-1a hash of the body; used to detect real content edits. */
+export function hashContent(content: string): string {
+	let hash = 0x811c9dc5;
+	for (let i = 0; i < content.length; i++) {
+		hash ^= content.charCodeAt(i);
+		hash = Math.imul(hash, 0x01000193);
+	}
+	return (hash >>> 0).toString(16);
 }

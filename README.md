@@ -41,15 +41,17 @@ The plugin **never** overwrites existing frontmatter keys that are already set.
 When enabled (default **on**):
 
 - On file save, if frontmatter already has an `updated` field, it is set to today's date
+- **Only when the note body changed** — sync, metadata edits and other frontmatter-only writes do not refresh `updated`
 - Missing `updated` is **not** added
 - `created` and note body are never modified
 - Updates are debounced (500ms)
 
-Turn off under **Settings → Frontmatter Bootstrap → Auto-update modified date on save**.
+Turn off under **Settings → Frontmatter Bootstrap → Auto-update modified date on save**. The body-change check itself can be turned off with **Only update 'updated' when the note body changes**.
+
 
 ### 3. Metadata Health Check (command)
 
-Command palette: **Metadata Health Check**
+Command palette: **Check metadata health**
 
 Scopes:
 
@@ -71,14 +73,20 @@ A note is in scope if its frontmatter has at least one **core** field: `type`, `
 
 Results are written to the vault-root note `Metadata Health Report.md` (created or overwritten), with `[[wikilinks]]` to each file. That report file is **excluded** from subsequent scans. Other notes are not modified.
 
+### 4. Review vocabulary proposals (command)
+
+Command palette: **Review vocabulary proposals**
+
+Lists values that are used in your notes but are missing from the vocabulary — for example `status: wip` used in 7 notes. Select the ones you want and they are added to the vocabulary. Only the vocabulary is edited; **no note is ever modified**.
+
 ## Settings
 
 **Settings → Community plugins → Frontmatter Bootstrap**
 
 | Section | What it controls |
 |---------|------------------|
-| **Notes behavior** | Insert `created` / `updated` on new notes; auto-update `updated` on save |
-| **Field schemas** | Vocabularies for `type`, `status`, `source`, `domain` (add / edit / delete; defaults for type/status/source) |
+| **Notes behavior** | Insert `created` / `updated` on new notes; auto-update `updated` on save (body changes only) |
+| **Field schemas** | Vocabularies for `type`, `status`, `source`, `domain` (add / edit / delete; defaults for type/status/source). **Scan vocabulary usage** shows how many notes use each value — manual, never automatic |
 | **Template** | Optional custom YAML template (`{{date}}` → `YYYY-MM-DD`). If non-empty, replaces the default template |
 | **Advanced** | Reset all settings (double-confirm) |
 
@@ -96,7 +104,7 @@ Results are written to the vault-root note `Metadata Health Report.md` (created 
 1. Enable the plugin.
 2. Create a new empty Markdown note → frontmatter is inserted automatically.
 3. Edit vocabularies and defaults in settings as needed.
-4. Optionally run **Metadata Health Check** from the command palette.
+4. Optionally run **Check metadata health** from the command palette.
 
 ### Example Dataview queries
 
@@ -121,6 +129,8 @@ WHERE domain = "work" AND status != "archived"
 | No network / AI | Local only |
 | Configurable | Date tracking and auto-`updated` can be disabled |
 | Health check side effect | Creates/overwrites `Metadata Health Report.md` at vault root (skipped in later scans) |
+| `updated` scope | Refreshed only when the note body changes; frontmatter-only writes are ignored |
+| Vocabulary edits | Never rewrite notes — you are told how many notes still use the old value |
 
 ## Install
 

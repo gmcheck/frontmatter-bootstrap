@@ -46,6 +46,8 @@ export function validateEnum(
 			issues.push({
 				field,
 				severity: "warning",
+				kind: "invalid-enum",
+				value: strValue,
 				message: `Invalid value for ${field}: "${strValue}". Allowed: ${allowedValues.join(", ")}`,
 			});
 		}

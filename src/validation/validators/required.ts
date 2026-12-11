@@ -13,6 +13,7 @@ export function validateRequired(
 			issues.push({
 				field,
 				severity: "warning",
+				kind: "missing-required",
 				message: `Missing required field: ${field}`,
 			});
 		}

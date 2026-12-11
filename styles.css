@@ -286,3 +286,29 @@ button.fb-btn.fb-btn-warning:hover {
     font-size: 0.9em;
     min-height: 140px;
 }
+
+/* --- Vocabulary usage badge / toolbar --- */
+.fb-vocab-toolbar {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 12px;
+}
+
+.fb-vocab-scan-status {
+    color: var(--text-muted);
+    font-size: 0.85em;
+}
+
+.fb-vocab-usage {
+    color: var(--text-faint);
+    font-size: 0.8em;
+    font-variant-numeric: tabular-nums;
+    min-width: 3em;
+    text-align: right;
+}
+
+.fb-vocab-usage-empty {
+    font-style: italic;
+}
+

@@ -1,14 +1,52 @@
 /**
- * Offline smoke tests for pure plugin logic (no Obsidian runtime).
+ * Offline smoke tests.
+ *
+ * The tested modules are bundled from `src/` at run time and imported directly,
+ * so a behaviour change in the implementation actually fails these tests.
  * Run: node scripts/smoke-test.mjs
  */
-import assert from "assert";
-import { readFileSync } from "fs";
-import { join, dirname } from "path";
-import { fileURLToPath } from "url";
+import assert from "node:assert";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join, dirname } from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import { readFileSync } from "node:fs";
+import { build } from "esbuild";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const root = join(__dirname, "..");
+
+const outDir = await mkdtemp(join(tmpdir(), "fb-smoke-"));
+const outfile = join(outDir, "modules.mjs");
+
+await build({
+	entryPoints: [join(__dirname, "smoke-entry.ts")],
+	bundle: true,
+	format: "esm",
+	platform: "node",
+	target: "node18",
+	logLevel: "silent",
+	outfile,
+});
+
+const m = await import(pathToFileURL(outfile).href);
+await rm(outDir, { recursive: true, force: true });
+
+const {
+	formatDate,
+	generateTemplate,
+	isConventionNote,
+	getRequiredFields,
+	validateRequired,
+	validateEnum,
+	validateDate,
+	validateUnknown,
+	generateReport,
+	stripFrontMatter,
+	hashContent,
+	buildCensus,
+	HEALTH_REPORT_PATH,
+} = m;
 
 let failed = 0;
 function test(name, fn) {
@@ -22,128 +60,61 @@ function test(name, fn) {
 	}
 }
 
-// --- mirror pure helpers from src (kept in sync for smoke) ---
-function formatDate(date) {
-	const y = date.getFullYear();
-	const m = String(date.getMonth() + 1).padStart(2, "0");
-	const d = String(date.getDate()).padStart(2, "0");
-	return `${y}-${m}-${d}`;
-}
-
-const CONVENTION_FIELDS = ["type", "domain", "status", "source"];
-const CORE_REQUIRED = ["type", "status", "source"];
-const DATE_FIELDS = ["created", "updated"];
-const DATE_REGEX = /^\d{4}-\d{2}-\d{2}$/;
-const HEALTH_REPORT_PATH = "Metadata Health Report.md";
-
-function getRequiredFields(settings) {
-	const fields = [...CORE_REQUIRED];
-	if (settings.enableCreated) fields.push("created");
-	if (settings.enableUpdated) fields.push("updated");
-	return fields;
-}
-
-function validateRequired(frontmatter, settings) {
-	const issues = [];
-	for (const field of getRequiredFields(settings)) {
-		if (frontmatter[field] === undefined || frontmatter[field] === null) {
-			issues.push({
-				field,
-				severity: "warning",
-				message: `Missing required field: ${field}`,
-			});
-		}
-	}
-	return issues;
-}
-
-function validateEnum(frontmatter, settings) {
-	const issues = [];
-	if (!frontmatter) return issues;
-	const optional = new Set(["domain"]);
-	const vocabMap = {
-		type: settings.typeVocabulary,
-		status: settings.statusVocabulary,
-		source: settings.sourceVocabulary,
-		domain: settings.domainVocabulary,
-	};
-	for (const [field, vocab] of Object.entries(vocabMap)) {
-		if (!vocab || vocab.length === 0) continue;
-		const value = frontmatter[field];
-		if (value === undefined || value === null) continue;
-		const strValue = String(value).trim();
-		if (optional.has(field) && strValue === "") continue;
-		const allowed = vocab.map((e) => e.value);
-		if (!allowed.includes(strValue)) {
-			issues.push({ field, severity: "warning", message: `Invalid value for ${field}` });
-		}
-	}
-	return issues;
-}
-
-function validateDate(frontmatter) {
-	const issues = [];
-	if (!frontmatter) return issues;
-	for (const field of DATE_FIELDS) {
-		const value = frontmatter[field];
-		if (value === undefined || value === null) continue;
-		if (!DATE_REGEX.test(String(value))) {
-			issues.push({ field, severity: "warning", message: `Invalid date: ${field}` });
-		}
-	}
-	return issues;
-}
-
-function toWikiLink(filePath) {
-	return `[[${filePath.replace(/\.md$/i, "")}]]`;
-}
-
-function generateReport(results) {
-	const lines = ["# Metadata Health Report", ""];
-	const withIssues = results.filter((r) => r.issues.length > 0);
-	lines.push(`**Checked:** ${results.length} file(s)`);
-	if (withIssues.length === 0) {
-		lines.push("All checked files have valid metadata.");
-		return lines.join("\n");
-	}
-	for (const r of withIssues) {
-		lines.push(`## ${toWikiLink(r.filePath)}`);
-	}
-	return lines.join("\n");
-}
-
-function isHealthReportFile(path) {
-	return path === HEALTH_REPORT_PATH;
-}
-
 const settings = {
+	defaultType: "note",
+	defaultStatus: "active",
+	defaultSource: "personal",
 	enableCreated: true,
 	enableUpdated: true,
-	typeVocabulary: [{ value: "note" }, { value: "project" }],
-	statusVocabulary: [{ value: "active" }],
-	sourceVocabulary: [{ value: "personal" }],
+	autoUpdateModifiedDate: true,
+	updateOnBodyChangeOnly: true,
+	customTemplate: "",
+	typeVocabulary: [
+		{ value: "note", description: "" },
+		{ value: "project", description: "" },
+	],
+	statusVocabulary: [{ value: "active", description: "" }],
+	sourceVocabulary: [{ value: "personal", description: "" }],
 	domainVocabulary: [
-		{ value: "work" },
-		{ value: "study" },
-		{ value: "life" },
-		{ value: "project" },
-		{ value: "reference" },
+		{ value: "work", description: "" },
+		{ value: "study", description: "" },
+		{ value: "life", description: "" },
+		{ value: "project", description: "" },
+		{ value: "reference", description: "" },
 	],
 };
 
 console.log("Smoke tests\n");
 
 test("formatDate is YYYY-MM-DD", () => {
-	const s = formatDate(new Date(2026, 6, 28)); // month 0-based → July
-	assert.strictEqual(s, "2026-07-28");
+	assert.strictEqual(formatDate(new Date(2026, 6, 28)), "2026-07-28");
+});
+
+test("generateTemplate emits the four convention fields", () => {
+	const fm = generateTemplate(settings);
+	assert.strictEqual(fm.type, "note");
+	assert.strictEqual(fm.status, "active");
+	assert.strictEqual(fm.source, "personal");
+	assert.strictEqual(fm.domain, "");
+	assert.strictEqual(fm.created, formatDate(new Date()));
+	assert.strictEqual(fm.updated, formatDate(new Date()));
+});
+
+test("generateTemplate drops dates when tracking is off", () => {
+	const fm = generateTemplate({ ...settings, enableCreated: false, enableUpdated: false });
+	assert.ok(!("created" in fm));
+	assert.ok(!("updated" in fm));
+});
+
+test("custom template substitutes {{date}}", () => {
+	const fm = generateTemplate({ ...settings, customTemplate: "type: project\nupdated: {{date}}" });
+	assert.strictEqual(fm.type, "project");
+	assert.strictEqual(fm.updated, formatDate(new Date()));
 });
 
 test("only core convention fields bring a note in scope", () => {
-	function isConventionNote(fm) {
-		if (!fm) return false;
-		return CONVENTION_FIELDS.some((f) => fm[f] !== undefined && fm[f] !== null);
-	}
 	assert.strictEqual(isConventionNote(null), false);
+	assert.strictEqual(isConventionNote({}), false);
 	assert.strictEqual(isConventionNote({ tags: ["a"] }), false);
 	assert.strictEqual(isConventionNote({ created: "2026-01-01" }), false);
 	assert.strictEqual(isConventionNote({ type: "note" }), true);
@@ -153,7 +124,7 @@ test("only core convention fields bring a note in scope", () => {
 });
 
 test("partial frontmatter → missing required (dates on)", () => {
-	const issues = validateRequired({ type: "note" }, { enableCreated: true, enableUpdated: true });
+	const issues = validateRequired({ type: "note" }, settings);
 	assert.ok(issues.some((i) => i.field === "status"));
 	assert.ok(issues.some((i) => i.field === "source"));
 	assert.ok(issues.some((i) => i.field === "created"));
@@ -161,12 +132,11 @@ test("partial frontmatter → missing required (dates on)", () => {
 });
 
 test("dates not required when tracking off", () => {
-	const issues = validateRequired(
-		{ type: "note", status: "active", source: "personal" },
-		{ enableCreated: false, enableUpdated: false }
-	);
+	const off = { ...settings, enableCreated: false, enableUpdated: false };
+	const issues = validateRequired({ type: "note", status: "active", source: "personal" }, off);
 	assert.strictEqual(issues.length, 0);
-	assert.ok(!getRequiredFields({ enableCreated: false, enableUpdated: false }).includes("created"));
+	assert.ok(!getRequiredFields(off).includes("created"));
+	assert.ok(!getRequiredFields(off).includes("updated"));
 });
 
 test("valid enum passes", () => {
@@ -180,22 +150,16 @@ test("invalid enum warns", () => {
 });
 
 test("empty domain vocab skips domain check", () => {
-	const s = { ...settings, domainVocabulary: [] };
-	const issues = validateEnum({ domain: "anything" }, s);
+	const issues = validateEnum({ domain: "anything" }, { ...settings, domainVocabulary: [] });
 	assert.strictEqual(issues.filter((i) => i.field === "domain").length, 0);
 });
 
 test("empty / blank domain is not enum-checked", () => {
-	for (const v of ["", "  ", null, undefined]) {
-		const fm = v === undefined ? {} : { domain: v };
-		if (v === undefined) {
-			assert.strictEqual(validateEnum({}, settings).filter((i) => i.field === "domain").length, 0);
-		} else if (v === null) {
-			assert.strictEqual(validateEnum({ domain: null }, settings).filter((i) => i.field === "domain").length, 0);
-		} else {
-			assert.strictEqual(validateEnum({ domain: v }, settings).filter((i) => i.field === "domain").length, 0);
-		}
+	for (const value of ["", "   ", null]) {
+		const issues = validateEnum({ domain: value }, settings);
+		assert.strictEqual(issues.filter((i) => i.field === "domain").length, 0);
 	}
+	assert.strictEqual(validateEnum({}, settings).length, 0);
 });
 
 test("non-empty invalid domain is enum-checked", () => {
@@ -209,40 +173,97 @@ test("invalid date warns", () => {
 	assert.strictEqual(issues[0].field, "created");
 });
 
-test("report uses wikilinks", () => {
+test("field-name typos are reported", () => {
+	const issues = validateUnknown({ statu: "active", typ: "note", unrelated: "x" });
+	assert.deepStrictEqual(
+		issues.map((i) => i.field).sort(),
+		["statu", "typ"]
+	);
+});
+
+test("stripFrontMatter removes the YAML block", () => {
+	assert.strictEqual(stripFrontMatter("---\ntype: note\n---\nBody"), "Body");
+	assert.strictEqual(stripFrontMatter("---\ntype: note\n---\n"), "");
+});
+
+test("stripFrontMatter leaves plain notes untouched", () => {
+	assert.strictEqual(stripFrontMatter("# Title\n\ntext"), "# Title\n\ntext");
+	assert.strictEqual(stripFrontMatter(""), "");
+});
+
+test("hashContent is stable and detects body edits", () => {
+	const a = hashContent("same body");
+	assert.strictEqual(a, hashContent("same body"));
+	assert.notStrictEqual(a, hashContent("same body!"));
+});
+
+test("report groups issues by kind and lists wikilinks", () => {
 	const report = generateReport([
-		{ filePath: "folder/note.md", issues: [{ field: "type", severity: "warning", message: "x" }] },
+		{
+			filePath: "folder/note.md",
+			issues: [
+				{ field: "source", severity: "warning", kind: "missing-required", message: "x" },
+			],
+		},
+		{
+			filePath: "other.md",
+			issues: [
+				{ field: "source", severity: "warning", kind: "missing-required", message: "x" },
+			],
+		},
 	]);
 	assert.ok(report.includes("[[folder/note]]"));
+	assert.ok(report.includes("[[other]]"));
 	assert.ok(report.includes("# Metadata Health Report"));
+	assert.ok(report.includes("## Missing required field: source (2)"));
+	assert.ok(report.includes("checked: 2"));
 });
 
-test("health report path excluded", () => {
-	assert.strictEqual(isHealthReportFile(HEALTH_REPORT_PATH), true);
-	assert.strictEqual(isHealthReportFile("Other.md"), false);
+test("report keeps distinct invalid values in separate groups", () => {
+	const report = generateReport([
+		{
+			filePath: "a.md",
+			issues: [
+				{ field: "status", severity: "warning", kind: "invalid-enum", value: "wip", message: "x" },
+			],
+		},
+		{
+			filePath: "b.md",
+			issues: [
+				{ field: "status", severity: "warning", kind: "invalid-enum", value: "done", message: "x" },
+			],
+		},
+	]);
+	assert.ok(report.includes('Invalid value for status: "wip" (1)'));
+	assert.ok(report.includes('Invalid value for status: "done" (1)'));
 });
 
-test("manifest version is 1.0.2", () => {
-	const m = JSON.parse(readFileSync(join(root, "manifest.json"), "utf8"));
-	assert.strictEqual(m.version, "1.0.2");
-	assert.strictEqual(m.id, "frontmatter-bootstrap");
-	assert.strictEqual(m.author, "Joe");
+test("census counts values per convention field", () => {
+	const census = buildCensus([
+		{ path: "a.md", frontmatter: { status: "active", domain: "work" } },
+		{ path: "b.md", frontmatter: { status: "active", domain: "" } },
+		{ path: "c.md", frontmatter: { status: "wip" } },
+		{ path: "d.md", frontmatter: null },
+	]);
+	assert.strictEqual(census.status.get("active").count, 2);
+	assert.strictEqual(census.status.get("wip").count, 1);
+	assert.strictEqual(census.domain.get("work").count, 1);
+	assert.strictEqual(census.domain.has(""), false);
+	assert.strictEqual(census.type.size, 0);
 });
 
-test("main.js build exists and is non-trivial", () => {
-	const js = readFileSync(join(root, "main.js"), "utf8");
-	assert.ok(js.length > 1000);
-	assert.ok(js.includes("Metadata Health Report") || js.includes("HEALTH_REPORT") || js.includes("frontmatter"));
-	assert.ok(js.includes("hasUserFrontmatter") || js.includes("position") || js.includes("frontmatter"));
+test("health report path is a vault-root markdown file", () => {
+	assert.strictEqual(HEALTH_REPORT_PATH, "Metadata Health Report.md");
 });
 
-test("main.js includes generic domains", () => {
-	const js = readFileSync(join(root, "main.js"), "utf8");
-	assert.ok(js.includes("work"));
-	assert.ok(js.includes("study"));
-	assert.ok(js.includes("reference"));
-	assert.ok(!js.includes("bigdata"));
-	assert.ok(!js.includes("aigc"));
+test("manifest, package and versions agree", () => {
+	const manifest = JSON.parse(readFileSync(join(root, "manifest.json"), "utf8"));
+	const pkg = JSON.parse(readFileSync(join(root, "package.json"), "utf8"));
+	const versions = JSON.parse(readFileSync(join(root, "versions.json"), "utf8"));
+	assert.strictEqual(manifest.id, "frontmatter-bootstrap");
+	assert.strictEqual(manifest.version, pkg.version);
+	assert.ok(manifest.minAppVersion, "minAppVersion is required");
+	assert.ok(versions[manifest.version], "versions.json must map the current version");
 });
 
 test("release assets present", () => {

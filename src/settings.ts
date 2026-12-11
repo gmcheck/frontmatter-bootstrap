@@ -113,6 +113,20 @@ export class FrontmatterBootstrapSettingTab extends PluginSettingTab {
 						await this.plugin.saveSettings();
 					});
 			});
+
+		new Setting(section)
+			.setName("Only update 'updated' when the note body changes")
+			.setDesc(
+				"Frontmatter-only changes (sync, metadata edits) will not refresh the 'updated' field."
+			)
+			.addToggle((toggle) => {
+				toggle
+					.setValue(this.plugin.settings.updateOnBodyChangeOnly)
+					.onChange(async (v) => {
+						this.plugin.settings.updateOnBodyChangeOnly = v;
+						await this.plugin.saveSettings();
+					});
+			});
 	}
 
 	private renderFieldSchemasSection(containerEl: HTMLElement): void {
@@ -126,6 +140,25 @@ export class FrontmatterBootstrapSettingTab extends PluginSettingTab {
 		for (const cfg of VOCAB_FIELDS) {
 			this.renderVocabularySection(section, cfg);
 		}
+
+		const toolbar = section.createDiv({ cls: "fb-vocab-toolbar" });
+		const scanBtn = toolbar.createEl("button", {
+			text: "Scan vocabulary usage",
+			cls: "fb-btn",
+		});
+		const scanStatus = toolbar.createSpan({ cls: "fb-vocab-scan-status" });
+		const scannedAt = this.plugin.getUsageCensusAt();
+		scanStatus.textContent = scannedAt
+			? `Last scanned: ${scannedAt}`
+			: "Usage counts not loaded yet. Scanning reads only the metadata cache.";
+		scanBtn.addEventListener("click", () => {
+			void (async () => {
+				scanBtn.disabled = true;
+				scanStatus.textContent = "Scanning...";
+				await this.plugin.scanVocabularyUsage();
+				this.display();
+			})();
+		});
 	}
 
 	private renderTemplateSection(containerEl: HTMLElement): void {
@@ -341,6 +374,17 @@ export class FrontmatterBootstrapSettingTab extends PluginSettingTab {
 		descEl.setAttribute("tabindex", "0");
 		descEl.setAttribute("aria-label", `Edit description for ${entry.value}`);
 
+		const census = this.plugin.getUsageCensus();
+		if (census) {
+			const usage = census[cfg.field]?.get(entry.value);
+			if (usage) {
+				const badge = row.createSpan({ cls: "fb-vocab-usage", text: `${usage.count}×` });
+				badge.setAttribute("aria-label", `Used in ${usage.count} note(s)`);
+			} else {
+				row.createSpan({ cls: "fb-vocab-usage fb-vocab-usage-empty", text: "unused" });
+			}
+		}
+
 		const actions = row.createDiv({ cls: "fb-vocab-actions" });
 
 		let isEditing = false;
@@ -376,47 +420,60 @@ export class FrontmatterBootstrapSettingTab extends PluginSettingTab {
 			});
 			saveIndicator.setAttribute("aria-label", "Save changes");
 
+			const revert = () => {
+				valueInput.replaceWith(valueEl);
+				descInput.replaceWith(descEl);
+				saveIndicator.remove();
+				deleteBtn.removeClass("fb-hidden");
+			};
+
 			const finish = async (save: boolean) => {
 				if (!isEditing) return;
 				isEditing = false;
 
-				if (save) {
-					const newVal = valueInput.value.trim();
-					const newDesc = descInput.value.trim();
-					const vocab = this.plugin.settings[cfg.vocabKey];
-
-					if (!newVal) {
-						valueInput.replaceWith(valueEl);
-						descInput.replaceWith(descEl);
-						saveIndicator.remove();
-						deleteBtn.removeClass("fb-hidden");
-						return;
-					}
-
-					if (newVal !== entry.value && vocab.some((e) => e.value === newVal)) {
-						valueInput.replaceWith(valueEl);
-						descInput.replaceWith(descEl);
-						saveIndicator.remove();
-						deleteBtn.removeClass("fb-hidden");
-						return;
-					}
-
-					const oldVal = entry.value;
-					entry.value = newVal;
-					entry.description = newDesc;
-
-					if (cfg.defaultKey && this.plugin.settings[cfg.defaultKey] === oldVal) {
-						setDefaultSetting(this.plugin.settings, cfg.defaultKey, newVal);
-					}
-
-					await this.plugin.saveSettings();
-					this.display();
-				} else {
-					valueInput.replaceWith(valueEl);
-					descInput.replaceWith(descEl);
-					saveIndicator.remove();
-					deleteBtn.removeClass("fb-hidden");
+				if (!save) {
+					revert();
+					return;
 				}
+
+				const newVal = valueInput.value.trim();
+				const newDesc = descInput.value.trim();
+				const vocab = this.plugin.settings[cfg.vocabKey];
+
+				if (!newVal) {
+					revert();
+					return;
+				}
+
+				if (newVal !== entry.value && vocab.some((e) => e.value === newVal)) {
+					revert();
+					return;
+				}
+
+				const oldVal = entry.value;
+				if (newVal !== oldVal) {
+					const used = this.plugin.countValueUsage(cfg.field, oldVal);
+					if (used > 0) {
+						const ok = await this.plugin.confirm(
+							`${used} note(s) still use "${oldVal}". Renaming a vocabulary value does not update existing notes — they will be reported as invalid in the next health check.`,
+							"Rename anyway"
+						);
+						if (!ok) {
+							revert();
+							return;
+						}
+					}
+				}
+
+				entry.value = newVal;
+				entry.description = newDesc;
+
+				if (cfg.defaultKey && this.plugin.settings[cfg.defaultKey] === oldVal) {
+					setDefaultSetting(this.plugin.settings, cfg.defaultKey, newVal);
+				}
+
+				await this.plugin.saveSettings();
+				this.display();
 			};
 
 			saveIndicator.addEventListener("click", () => {
@@ -466,7 +523,8 @@ export class FrontmatterBootstrapSettingTab extends PluginSettingTab {
 			void (async () => {
 				if (!isConfirmingDelete) {
 					isConfirmingDelete = true;
-					deleteBtn.textContent = "Confirm?";
+					const used = this.plugin.countValueUsage(cfg.field, entry.value);
+					deleteBtn.textContent = used > 0 ? `Confirm? ${used} in use` : "Confirm?";
 					deleteBtn.addClass("fb-btn-warning");
 					confirmTimeout = window.setTimeout(() => {
 						isConfirmingDelete = false;

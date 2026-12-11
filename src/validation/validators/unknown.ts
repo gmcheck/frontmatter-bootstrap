@@ -36,6 +36,8 @@ export function validateUnknown(frontmatter: Record<string, unknown> | null): Va
 			issues.push({
 				field: key,
 				severity: "info",
+				kind: "possible-typo",
+				value: suggestion,
 				message: `Possible typo: "${key}" → did you mean "${suggestion}"?`,
 			});
 		}

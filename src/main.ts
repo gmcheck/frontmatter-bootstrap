@@ -1,4 +1,4 @@
-import { Plugin, TFile, FuzzySuggestModal, Notice, EventRef, App } from "obsidian";
+import { Plugin, TFile, FuzzySuggestModal, Notice, App } from "obsidian";
 import {
 	PluginSettings,
 	DEFAULT_SETTINGS,
@@ -9,9 +9,21 @@ import {
 	DEFAULT_SOURCE_VOCABULARY,
 	DEFAULT_DOMAIN_VOCABULARY,
 	HEALTH_REPORT_PATH,
+	CONVENTION_FIELDS,
 } from "./types";
 import { generateTemplate } from "./template";
-import { insertFrontMatter, updateModifiedDate, hasFrontMatter, isFileEmpty } from "./metadata";
+import { ConfirmModal, VocabProposalModal } from "./suggest";
+import type { VocabProposal } from "./suggest";
+import { buildCensus, collectNotes } from "./census";
+import type { Census } from "./census";
+import {
+	insertFrontMatter,
+	updateModifiedDate,
+	hasFrontMatter,
+	isFileEmpty,
+	hashContent,
+	stripFrontMatter,
+} from "./metadata";
 import { validateCurrentNote, validateFolder, validateVault } from "./validation/engine";
 import { generateReport } from "./validation/report";
 import { FrontmatterBootstrapSettingTab } from "./settings";
@@ -49,58 +61,161 @@ class ScopeSuggestModal extends FuzzySuggestModal<string> {
 }
 
 export default class FrontmatterBootstrapPlugin extends Plugin {
-	settings: PluginSettings = DEFAULT_SETTINGS;
-	private createEventRef: EventRef | null = null;
-	private modifyEventRef: EventRef | null = null;
+	settings: PluginSettings = structuredClone(DEFAULT_SETTINGS);
 	private pendingUpdates: Set<string> = new Set();
+	private updateTimers: Map<string, number> = new Map();
+	private bodyHashes: Map<string, string> = new Map();
+	private loaded = false;
+	private usageCensus: Census | null = null;
+	private usageCensusAt: string | null = null;
+
+	/** Cached census when available, otherwise a single metadata-cache pass. */
+	private census(): Census {
+		if (this.usageCensus) return this.usageCensus;
+		return buildCensus(collectNotes(this.app, (path) => path === HEALTH_REPORT_PATH));
+	}
+
+	getUsageCensus(): Census | null {
+		return this.usageCensus;
+	}
+
+	getUsageCensusAt(): string | null {
+		return this.usageCensusAt;
+	}
+
+	countValueUsage(field: string, value: string): number {
+		return this.census()[field]?.get(value)?.count ?? 0;
+	}
+
+	/** Manual, user-triggered scan. Never runs on its own. */
+	async scanVocabularyUsage(): Promise<void> {
+		this.usageCensus = buildCensus(
+			collectNotes(this.app, (path) => path === HEALTH_REPORT_PATH)
+		);
+		const now = new Date();
+		const hh = String(now.getHours()).padStart(2, "0");
+		const mm = String(now.getMinutes()).padStart(2, "0");
+		this.usageCensusAt = `${hh}:${mm}`;
+	}
+
+	confirm(message: string, confirmText: string): Promise<boolean> {
+		return new Promise((resolve) => {
+			new ConfirmModal(this.app, message, confirmText, (ok) => resolve(ok)).open();
+		});
+	}
+
+	/**
+	 * Offers values found in the vault that the convention does not list yet.
+	 * Adding one only edits the vocabulary — no note is ever modified.
+	 */
+	private async reviewVocabularyProposals(): Promise<void> {
+		await this.scanVocabularyUsage();
+		const census = this.usageCensus;
+		if (!census) return;
+
+		const proposals: VocabProposal[] = [];
+		for (const field of CONVENTION_FIELDS) {
+			const allowed = new Set(this.vocabularyFor(field).map((entry) => entry.value));
+			const bucket = census[field];
+			if (!bucket) continue;
+			for (const [value, usage] of bucket) {
+				if (!allowed.has(value)) {
+					proposals.push({ field, value, count: usage.count });
+				}
+			}
+		}
+
+		if (proposals.length === 0) {
+			new Notice("No out-of-vocabulary values found.");
+			return;
+		}
+
+		proposals.sort((a, b) => b.count - a.count);
+
+		new VocabProposalModal(this.app, proposals, (selected) => {
+			void (async () => {
+				let added = 0;
+				for (const proposal of selected) {
+					const vocab = this.vocabularyFor(proposal.field);
+					if (vocab.some((entry) => entry.value === proposal.value)) continue;
+					vocab.push({ value: proposal.value, description: "" });
+					added++;
+				}
+				if (added > 0) {
+					await this.saveSettings();
+					new Notice(`Added ${added} value(s) to the vocabulary.`);
+				}
+			})();
+		}).open();
+	}
 
 	async onload() {
 		await this.loadSettings();
+		this.loaded = true;
 
 		this.addSettingTab(new FrontmatterBootstrapSettingTab(this.app, this));
 
-		this.createEventRef = this.app.vault.on("create", (file) => {
-			void (async () => {
-				if (!(file instanceof TFile)) return;
-				if (file.extension !== "md") return;
+		// Vault events fire for every existing file during vault load; defer registration
+		// until the workspace is ready so startup does not rewrite empty notes.
+		this.app.workspace.onLayoutReady(() => {
+			if (!this.loaded) return;
 
-				const empty = await isFileEmpty(this.app, file);
-				if (!empty) return;
+			this.registerEvent(
+				this.app.vault.on("create", (file) => {
+					if (!this.loaded) return;
+					void (async () => {
+						if (!(file instanceof TFile)) return;
+						if (file.extension !== "md") return;
 
-				if (hasFrontMatter(this.app, file)) return;
+						const empty = await isFileEmpty(this.app, file);
+						if (!empty) return;
 
-				const templateData = generateTemplate(this.settings);
-				await insertFrontMatter(this.app, file, templateData);
-			})();
+						if (hasFrontMatter(this.app, file)) return;
+
+						const templateData = generateTemplate(this.settings);
+						await insertFrontMatter(this.app, file, templateData);
+					})();
+				})
+			);
+
+			this.registerEvent(
+				this.app.vault.on("modify", (file) => {
+					if (!this.settings.autoUpdateModifiedDate) return;
+					if (!(file instanceof TFile)) return;
+					if (file.extension !== "md") return;
+
+					const path = file.path;
+					if (this.pendingUpdates.has(path)) return;
+
+					this.pendingUpdates.add(path);
+
+					const timer = window.setTimeout(() => {
+						void (async () => {
+							this.pendingUpdates.delete(path);
+							this.updateTimers.delete(path);
+
+							if (!this.loaded) return;
+							if (!hasFrontMatter(this.app, file)) return;
+
+							if (this.settings.updateOnBodyChangeOnly) {
+								const content = await this.app.vault.read(file);
+								const bodyHash = hashContent(stripFrontMatter(content));
+								const previous = this.bodyHashes.get(path);
+								this.bodyHashes.set(path, bodyHash);
+								if (previous !== undefined && previous === bodyHash) return;
+							}
+
+							await updateModifiedDate(this.app, file);
+						})();
+					}, 500);
+					this.updateTimers.set(path, timer);
+				})
+			);
 		});
-
-		this.modifyEventRef = this.app.vault.on("modify", (file) => {
-			if (!this.settings.autoUpdateModifiedDate) return;
-			if (!(file instanceof TFile)) return;
-			if (file.extension !== "md") return;
-
-			const path = file.path;
-			if (this.pendingUpdates.has(path)) return;
-
-			this.pendingUpdates.add(path);
-
-			window.setTimeout(() => {
-				void (async () => {
-					this.pendingUpdates.delete(path);
-
-					if (!hasFrontMatter(this.app, file)) return;
-
-					await updateModifiedDate(this.app, file);
-				})();
-			}, 500);
-		});
-
-		this.registerEvent(this.createEventRef);
-		this.registerEvent(this.modifyEventRef);
 
 		this.addCommand({
-			id: "metadata-health-check",
-			name: "Metadata health check",
+			id: "check-metadata-health",
+			name: "Check metadata health",
 			callback: () => {
 				const modal = new ScopeSuggestModal(this.app, (scope) => {
 					void this.runValidation(scope);
@@ -108,59 +223,100 @@ export default class FrontmatterBootstrapPlugin extends Plugin {
 				modal.open();
 			},
 		});
+
+		this.addCommand({
+			id: "review-vocabulary-proposals",
+			name: "Review vocabulary proposals",
+			callback: () => {
+				void this.reviewVocabularyProposals();
+			},
+		});
+	}
+
+	private vocabularyFor(field: string): VocabEntry[] {
+		switch (field) {
+			case "type":
+				return this.settings.typeVocabulary;
+			case "status":
+				return this.settings.statusVocabulary;
+			case "source":
+				return this.settings.sourceVocabulary;
+			case "domain":
+				return this.settings.domainVocabulary;
+			default:
+				return [];
+		}
 	}
 
 	onunload() {
+		this.loaded = false;
+		for (const timer of this.updateTimers.values()) {
+			window.clearTimeout(timer);
+		}
+		this.updateTimers.clear();
 		this.pendingUpdates.clear();
+		this.bodyHashes.clear();
 	}
 
 	async loadSettings() {
-		const data = (await this.loadData()) as LegacySettings & Partial<PluginSettings> | null;
-		this.settings = {
-			...DEFAULT_SETTINGS,
-			...(data ?? {}),
+		const data = (await this.loadData()) as (Partial<PluginSettings> & LegacySettings) | null;
+		const raw = data ?? {};
+		let needsSave = false;
+
+		/** Missing key → caller falls back to defaults. Explicit empty array is preserved. */
+		const normalizeVocab = (value: unknown): VocabEntry[] | null => {
+			if (!Array.isArray(value)) return null;
+			const entries: VocabEntry[] = [];
+			for (const item of value) {
+				if (typeof item === "string") {
+					needsSave = true;
+					entries.push({ value: item, description: "" });
+					continue;
+				}
+				if (item && typeof item === "object") {
+					const entry = item as Partial<VocabEntry>;
+					entries.push({
+						value: typeof entry.value === "string" ? entry.value : "",
+						description: typeof entry.description === "string" ? entry.description : "",
+					});
+				}
+			}
+			return entries;
 		};
 
-		let migrated = false;
-		const legacy = this.settings as PluginSettings & LegacySettings;
-
-		if (legacy.customDomains && this.settings.domainVocabulary.length === 0) {
-			this.settings.domainVocabulary = legacy.customDomains.map((d) => ({
-				value: d,
-				description: "",
-			}));
-			delete legacy.customDomains;
-			migrated = true;
+		// Legacy shape: customDomains: string[] → domainVocabulary
+		let domainSource: unknown = raw.domainVocabulary;
+		if (
+			domainSource === undefined &&
+			Array.isArray(raw.customDomains) &&
+			raw.customDomains.length > 0
+		) {
+			domainSource = raw.customDomains;
+			needsSave = true;
 		}
 
-		const rawDomainVocab = this.settings.domainVocabulary as Array<VocabEntry | string>;
-		if (rawDomainVocab.length > 0 && typeof rawDomainVocab[0] === "string") {
-			this.settings.domainVocabulary = rawDomainVocab.map((d) => {
-				if (typeof d === "string") {
-					return { value: d, description: "" };
-				}
-				return { value: d.value, description: d.description || "" };
-			});
-			migrated = true;
-		} else if (rawDomainVocab.length === 0 && DEFAULT_DOMAIN_VOCABULARY.length > 0) {
-			this.settings.domainVocabulary = [...DEFAULT_DOMAIN_VOCABULARY];
-			migrated = true;
-		}
+		this.settings = {
+			defaultType: raw.defaultType ?? DEFAULT_SETTINGS.defaultType,
+			defaultStatus: raw.defaultStatus ?? DEFAULT_SETTINGS.defaultStatus,
+			defaultSource: raw.defaultSource ?? DEFAULT_SETTINGS.defaultSource,
+			enableCreated: raw.enableCreated ?? DEFAULT_SETTINGS.enableCreated,
+			enableUpdated: raw.enableUpdated ?? DEFAULT_SETTINGS.enableUpdated,
+			autoUpdateModifiedDate:
+				raw.autoUpdateModifiedDate ?? DEFAULT_SETTINGS.autoUpdateModifiedDate,
+			updateOnBodyChangeOnly:
+				raw.updateOnBodyChangeOnly ?? DEFAULT_SETTINGS.updateOnBodyChangeOnly,
+			customTemplate: raw.customTemplate ?? DEFAULT_SETTINGS.customTemplate,
+			typeVocabulary:
+				normalizeVocab(raw.typeVocabulary) ?? structuredClone(DEFAULT_TYPE_VOCABULARY),
+			statusVocabulary:
+				normalizeVocab(raw.statusVocabulary) ?? structuredClone(DEFAULT_STATUS_VOCABULARY),
+			sourceVocabulary:
+				normalizeVocab(raw.sourceVocabulary) ?? structuredClone(DEFAULT_SOURCE_VOCABULARY),
+			domainVocabulary:
+				normalizeVocab(domainSource) ?? structuredClone(DEFAULT_DOMAIN_VOCABULARY),
+		};
 
-		if (!this.settings.typeVocabulary || this.settings.typeVocabulary.length === 0) {
-			this.settings.typeVocabulary = [...DEFAULT_TYPE_VOCABULARY];
-			migrated = true;
-		}
-		if (!this.settings.statusVocabulary || this.settings.statusVocabulary.length === 0) {
-			this.settings.statusVocabulary = [...DEFAULT_STATUS_VOCABULARY];
-			migrated = true;
-		}
-		if (!this.settings.sourceVocabulary || this.settings.sourceVocabulary.length === 0) {
-			this.settings.sourceVocabulary = [...DEFAULT_SOURCE_VOCABULARY];
-			migrated = true;
-		}
-
-		if (migrated) {
+		if (needsSave) {
 			await this.saveSettings();
 		}
 	}

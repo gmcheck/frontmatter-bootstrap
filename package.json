@@ -1,13 +1,14 @@
 {
   "name": "frontmatter-bootstrap",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "description": "Frontmatter infrastructure plugin - auto-insert stable YAML frontmatter on new notes",
   "main": "main.js",
   "scripts": {
     "dev": "node esbuild.config.mjs",
     "build": "node esbuild.config.mjs production",
     "deploy": "node esbuild.config.mjs production && node scripts/deploy.mjs",
-    "lint": "eslint ."
+    "lint": "eslint .",
+    "test": "node scripts/smoke-test.mjs"
   },
   "keywords": [
     "obsidian",
